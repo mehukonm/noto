@@ -33,7 +33,7 @@ func blueStyle() gotdbot.ButtonStyle {
 	return gotdbot.ButtonStylePrimary{}
 }
 
-var CloseBtn = cb("✖ "+SC("close")+" ✖", "vcplay_close", gotdbot.ButtonStyleDanger{})
+var CloseBtn = cb(SC("close"), "vcplay_close", gotdbot.ButtonStylePrimary{})
 var HomeBtn = cb(SC("home"), "help_back", gotdbot.ButtonStylePrimary{})
 var HelpBtn = cb(SC("help & commands"), "help_all", gotdbot.ButtonStylePrimary{})
 var UserBtn = cb("Users", "help_user", gotdbot.ButtonStylePrimary{})
@@ -44,7 +44,7 @@ var PlaylistBtn = cb("Playlist", "help_playlist", gotdbot.ButtonStylePrimary{})
 var AutoplayBtn = cb("Autoplay", "help_autoplay", gotdbot.ButtonStylePrimary{})
 
 var channelBtn = url(SC("updates"), config.SupportChannel, gotdbot.ButtonStylePrimary{})
-var groupBtn = url(SC("support"), config.SupportGroup, gotdbot.ButtonStylePrimary{})
+var groupBtn = url(SC("support"), config.SupportGroup, nil)
 
 func SupportKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 	return &gotdbot.ReplyMarkupInlineKeyboard{
@@ -187,7 +187,7 @@ func CloneSettingsMenuKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 			{cb(SC("start"), "help_cset_start", gotdbot.ButtonStylePrimary{}), cb(SC("ping"), "help_cset_ping", gotdbot.ButtonStylePrimary{})},
 			{cb(SC("play mode"), "help_cset_play", gotdbot.ButtonStylePrimary{}), cb(SC("logger"), "help_cset_logger", gotdbot.ButtonStylePrimary{})},
 			{cb(SC("buttons & rename"), "help_cset_buttons", gotdbot.ButtonStylePrimary{})},
-			{cb("🔙 "+SC("back")+" 🔙", "help_all", gotdbot.ButtonStylePrimary{})},
+			{cb("←", "help_all", gotdbot.ButtonStylePrimary{})},
 		},
 	}
 }
@@ -195,7 +195,7 @@ func CloneSettingsMenuKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 func BackCloneSettingsKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 	return &gotdbot.ReplyMarkupInlineKeyboard{
 		Rows: [][]gotdbot.InlineKeyboardButton{
-			{cb("🔙 "+SC("back")+" 🔙", "help_cset_main", gotdbot.ButtonStylePrimary{})},
+			{cb("←", "help_cset_main", gotdbot.ButtonStylePrimary{})},
 		},
 	}
 }
@@ -203,7 +203,7 @@ func BackCloneSettingsKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 func BackHelpMenuKeyboard() *gotdbot.ReplyMarkupInlineKeyboard {
 	return &gotdbot.ReplyMarkupInlineKeyboard{
 		Rows: [][]gotdbot.InlineKeyboardButton{
-			{cb("🔙 "+SC("back")+" 🔙", "help_all", gotdbot.ButtonStylePrimary{})},
+			{cb("←", "help_all", gotdbot.ButtonStylePrimary{})},
 		},
 	}
 }
@@ -264,7 +264,7 @@ func ControlButtons(mode string) *gotdbot.ReplyMarkupInlineKeyboard {
 
 func AddMeMarkup(username string) *gotdbot.ReplyMarkupInlineKeyboard {
 	addMeBtn := url(
-		"✚ "+SC("add me to your chat")+" ✚",
+		"✧ "+SC("add me to your chat")+" ✧",
 		fmt.Sprintf("https://t.me/%s?startgroup=true", username),
 		gotdbot.ButtonStylePrimary{},
 	)
