@@ -3,6 +3,7 @@ package messaging
 import (
 	"fmt"
 	"html"
+	"strings"
 	"sync"
 	"time"
 
@@ -96,18 +97,26 @@ func SendRich(c *td.Client, chatID int64, htmlText string, markup *td.ReplyMarku
 	return msg, nil
 }
 
-func resolveCloneThumb(c *td.Client) string {
+func resolveCloneThumb(c *td.Client) (string, bool) {
 	if c == nil || db.Instance == nil {
-		return ""
+		return "", false
 	}
 	me := c.Me()
 	if me == nil || me.Id == 0 {
-		return ""
+		return "", false
 	}
 	if cl, ok := db.Instance.GetCloneByID(me.Id); ok {
-		return cl.CustomThumb
+		return strings.TrimSpace(cl.CustomThumb), cl.NoThumb
 	}
-	return ""
+	return "", false
+}
+
+func formatRequesterHTML(u string) string {
+	u = strings.TrimSpace(u)
+	if strings.Contains(u, "<a ") && strings.Contains(u, "</a>") {
+		return u
+	}
+	return html.EscapeString(u)
 }
 
 // ensureThumb renders the neon player card for a track (once) and remembers its url.
@@ -144,25 +153,44 @@ func SendPanel(c *td.Client, anchor *td.Message, song *utils.PlayerCache, explic
 	status := utils.SC("playback activated. | enjoy the music |")
 	utils.SetMorePanel(anchor.ChatId, false)
 	markup := utils.PanelButtonsFor(anchor.ChatId, 0, song.Duration, cache.ChatCache.GetAutoplay(anchor.ChatId))
-	customThumb := resolveCloneThumb(c)
-	if customThumb == "" {
+	customThumb, noThumb := resolveCloneThumb(c)
+	if noThumb {
+		customThumb = ""
+	} else if customThumb == "" {
 		ensureThumb(c, song)
 	}
-	rich := &td.InputRichMessage{Source: &td.RichMessageSourceHtml{Text: utils.NowPlayingHTMLWithThumb(song, status, "", customThumb)}}
 
-	msg, err := anchor.ReplyRichMessage(c, rich, &td.SendMessageOpts{ReplyMarkup: markup})
-	if err == nil {
-		_ = anchor.Delete(c, &td.DeleteMessagesOpts{Revoke: true})
-		startLivePanelUpdater(c, anchor.ChatId, msg.Id, song)
-		return msg, nil
+	if !noThumb {
+		rich := &td.InputRichMessage{Source: &td.RichMessageSourceHtml{Text: utils.NowPlayingHTMLWithThumb(song, status, "", customThumb)}}
+		msg, err := anchor.ReplyRichMessage(c, rich, &td.SendMessageOpts{ReplyMarkup: markup})
+		if err == nil {
+			_ = anchor.Delete(c, &td.DeleteMessagesOpts{Revoke: true})
+			startLivePanelUpdater(c, anchor.ChatId, msg.Id, song)
+			return msg, nil
+		}
+
+		if customThumb != "" {
+			photoMsg, photoErr := c.SendPhoto(anchor.ChatId, td.InputFileURL{URL: customThumb}, &td.SendPhotoOpts{
+				Caption: fmt.Sprintf("<b>%s</b>\n\n<b>%s:</b> <a href='%s'>%s</a>\n<b>%s:</b> %s\n<b>%s:</b> %s",
+					status, utils.SC("melody"), html.EscapeString(song.URL), html.EscapeString(song.Name),
+					utils.SC("length"), utils.SecToMin(song.Duration), utils.SC("requested by"), formatRequesterHTML(song.User)),
+				ParseMode:   "HTML",
+				ReplyMarkup: markup,
+			})
+			if photoErr == nil && photoMsg != nil {
+				_ = anchor.Delete(c, &td.DeleteMessagesOpts{Revoke: true})
+				startLivePanelUpdater(c, anchor.ChatId, photoMsg.Id, song)
+				return photoMsg, nil
+			}
+		}
 	}
 
 	plain := fmt.Sprintf("<b>%s</b>\n\n<b>%s:</b> <a href='%s'>%s</a>\n<b>%s:</b> %s\n<b>%s:</b> %s",
 		status, utils.SC("melody"), html.EscapeString(song.URL), html.EscapeString(song.Name),
-		utils.SC("length"), utils.SecToMin(song.Duration), utils.SC("requested by"), html.EscapeString(song.User))
+		utils.SC("length"), utils.SecToMin(song.Duration), utils.SC("requested by"), formatRequesterHTML(song.User))
 	edited, err := anchor.EditText(c, plain, &td.EditMessageTextOpts{
 		ParseMode:             "HTML",
-		ReplyMarkup:           utils.ControlButtons("play"),
+		ReplyMarkup:           markup,
 		DisableWebPagePreview: true,
 	})
 	if err == nil && edited != nil {
