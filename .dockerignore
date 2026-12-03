@@ -1,0 +1,7 @@
+**
+!go.*
+!*.go
+!internal
+!ntgcalls
+!glibc_compatibility.h
+!thumb
