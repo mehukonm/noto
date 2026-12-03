@@ -170,7 +170,7 @@ func SendPanel(c *td.Client, anchor *td.Message, song *utils.PlayerCache, explic
 		}
 
 		if customThumb != "" {
-			photoMsg, photoErr := c.SendPhoto(anchor.ChatId, td.InputFileURL{URL: customThumb}, &td.SendPhotoOpts{
+			photoMsg, photoErr := c.SendPhoto(anchor.ChatId, td.InputFileRemote{Id: customThumb}, &td.SendPhotoOpts{
 				Caption: fmt.Sprintf("<b>%s</b>\n\n<b>%s:</b> <a href='%s'>%s</a>\n<b>%s:</b> %s\n<b>%s:</b> %s",
 					status, utils.SC("melody"), html.EscapeString(song.URL), html.EscapeString(song.Name),
 					utils.SC("length"), utils.SecToMin(song.Duration), utils.SC("requested by"), formatRequesterHTML(song.User)),
