@@ -20,7 +20,7 @@ func CBButton(text, data string, style gotdbot.ButtonStyle) gotdbot.InlineKeyboa
 }
 
 func ProgressBar(played, total int32) string {
-	const slots = 7
+	const slots = 11
 	pos := 0
 	if total > 0 && played > 0 {
 		pos = int(int64(played) * slots / int64(total))
@@ -39,11 +39,7 @@ func ProgressBar(played, total int32) string {
 			b.WriteString("─")
 		}
 	}
-	rem := total - played
-	if rem < 0 {
-		rem = 0
-	}
-	return fmt.Sprintf("%s %s -%s", SecToMin(played), b.String(), SecToMin(rem))
+	return fmt.Sprintf("%s %s %s", SecToMin(played), b.String(), SecToMin(total))
 }
 
 var (
@@ -51,7 +47,6 @@ var (
 	thumbURLs = make(map[string]string)
 )
 
-// SetThumbURL remembers the generated card url of a track.
 func SetThumbURL(trackID, link string) {
 	thumbMu.Lock()
 	defer thumbMu.Unlock()
@@ -61,18 +56,14 @@ func SetThumbURL(trackID, link string) {
 	thumbURLs[trackID] = link
 }
 
-// ThumbURL returns the generated card url of a track ("" if none).
 func ThumbURL(trackID string) string {
 	thumbMu.Lock()
 	defer thumbMu.Unlock()
 	return thumbURLs[trackID]
 }
 
-// morePanel remembers which chats currently show the "More" panel on the
-// now-playing card, so the live progress refresher does not flip it back.
 var morePanel sync.Map
 
-// SetMorePanel opens (true) or closes (false) the "More" panel for a chat.
 func SetMorePanel(chatID int64, on bool) {
 	if on {
 		morePanel.Store(chatID, true)
@@ -81,13 +72,11 @@ func SetMorePanel(chatID int64, on bool) {
 	morePanel.Delete(chatID)
 }
 
-// IsMorePanel reports whether the "More" panel is open for a chat.
 func IsMorePanel(chatID int64) bool {
 	_, ok := morePanel.Load(chatID)
 	return ok
 }
 
-// PanelButtonsFor returns the main or the "More" keyboard depending on the chat state.
 func PanelButtonsFor(chatID int64, played, total int32, autoplay bool) *gotdbot.ReplyMarkupInlineKeyboard {
 	if IsMorePanel(chatID) {
 		return MorePanelButtons(played, total, autoplay)
@@ -95,50 +84,48 @@ func PanelButtonsFor(chatID int64, played, total int32, autoplay bool) *gotdbot.
 	return PanelButtons("play", played, total, autoplay)
 }
 
-// PanelButtons is the main now-playing keyboard: progress bar, controls, seek + More,
-// then Autoplay and Playlist right below More, and Close.
-func PanelButtons(_ string, played, total int32, autoplay bool) *gotdbot.ReplyMarkupInlineKeyboard {
-	apText := "♫ Autoplay: OFF ❌"
-	apStyle := gotdbot.ButtonStyle(gotdbot.ButtonStyleDanger{})
-	if autoplay {
-		apText = "♫ Autoplay: ON ✅"
-		apStyle = gotdbot.ButtonStyleSuccess{}
-	}
-
+func PanelButtons(_ string, played, total int32, _ bool) *gotdbot.ReplyMarkupInlineKeyboard {
 	return &gotdbot.ReplyMarkupInlineKeyboard{
 		Rows: [][]gotdbot.InlineKeyboardButton{
-			{cb(ProgressBar(played, total), "play_progress", gotdbot.ButtonStylePrimary{})},
+			{cb(ProgressBar(played, total), "play_progress", gotdbot.ButtonStyleSuccess{})},
 			{
-				cb("▷", "play_resume", gotdbot.ButtonStylePrimary{}),
-				cb("II", "play_pause", gotdbot.ButtonStylePrimary{}),
-				cb("↻", "play_replay", gotdbot.ButtonStylePrimary{}),
+				cb("▷", "play_resume", nil),
+				cb("II", "play_pause", nil),
+				cb("↻", "play_replay", nil),
 				cb("‣‣I", "play_skip", gotdbot.ButtonStylePrimary{}),
-				cb("▢", "play_stop", gotdbot.ButtonStyleDanger{}),
+				cb("▢", "play_stop", nil),
 			},
 			{
 				cb("-15ˢ", "play_seek_back", gotdbot.ButtonStylePrimary{}),
-				cb("More", "play_more", gotdbot.ButtonStyleSuccess{}),
-				cb("15ˢ+", "play_seek_fwd", gotdbot.ButtonStylePrimary{}),
+				cb(SC("more"), "play_more", gotdbot.ButtonStylePrimary{}),
+				cb("15ˢ+", "play_seek_fwd", nil),
 			},
-			{cb(apText, "play_autoplay", apStyle)},
-			{cb("➕ Playlist", "play_add_to_list", gotdbot.ButtonStylePrimary{})},
-			{CloseBtn},
+			{cb(SC("close"), "vcplay_close", gotdbot.ButtonStylePrimary{})},
 		},
 	}
 }
 
-// MorePanelButtons is the "More" keyboard: mute / unmute, clone and back.
-func MorePanelButtons(played, total int32, _ bool) *gotdbot.ReplyMarkupInlineKeyboard {
+func MorePanelButtons(played, total int32, autoplay bool) *gotdbot.ReplyMarkupInlineKeyboard {
+	apText := "♫ " + SC("autoplay: off") + " ❌"
+	if autoplay {
+		apText = "♫ " + SC("autoplay: on") + " ✅"
+	}
+
 	return &gotdbot.ReplyMarkupInlineKeyboard{
 		Rows: [][]gotdbot.InlineKeyboardButton{
-			{cb(ProgressBar(played, total), "play_progress", gotdbot.ButtonStylePrimary{})},
+			{cb(ProgressBar(played, total), "play_progress", gotdbot.ButtonStyleSuccess{})},
 			{
 				cb("🔇", "play_mute", gotdbot.ButtonStylePrimary{}),
 				cb("🔊", "play_unmute", gotdbot.ButtonStylePrimary{}),
+				cb("➕", "play_add_to_list", gotdbot.ButtonStylePrimary{}),
 			},
 			{
-				url("Clone", "https://t.me/clone_MUSICrobot", gotdbot.ButtonStyleDanger{}),
-				cb("Back ⟲", "play_back", gotdbot.ButtonStyleDanger{}),
+				cb(apText, "play_autoplay", nil),
+				cb("🖼 "+SC("thumbnail: on")+" ✅", "play_progress", nil),
+			},
+			{
+				url(SC("clone"), "https://t.me/clone_MUSICrobot", nil),
+				cb(SC("back")+" ⟲", "play_back", nil),
 			},
 		},
 	}
@@ -199,16 +186,20 @@ func NowPlayingHTMLWithThumb(song *PlayerCache, status, extra, customThumb strin
 		header = SC("playback activated. | enjoy the music |")
 	}
 
-	imgURL := config.ImgOr(customThumb, config.PlayImg)
-	if customThumb == "" {
+	imgURL := strings.TrimSpace(customThumb)
+	if imgURL == "" {
 		if u := ThumbURL(song.TrackID); u != "" {
 			imgURL = u
+		} else {
+			imgURL = config.ImgOr("", config.PlayImg)
 		}
 	}
 
 	var b strings.Builder
-	fmt.Fprintf(&b, `<img src="%s"/>`, imgURL)
-	fmt.Fprintf(&b, "<blockquote><b>%s</b></blockquote>", header)
+	if imgURL != "" {
+		fmt.Fprintf(&b, `<img src="%s"/>`, html.EscapeString(imgURL))
+	}
+	fmt.Fprintf(&b, "<blockquote><b>%s</b></blockquote>\n\n", header)
 	b.WriteString("<blockquote expandable>")
 	fmt.Fprintf(&b, "▫️ <b>%s</b> : %s<br>", SC("melody"), title)
 	fmt.Fprintf(&b, "▫️ <b>%s</b> : %s<br>", SC("length"), formatDurationWords(song.Duration))
